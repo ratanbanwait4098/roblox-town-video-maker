@@ -29,7 +29,13 @@ def _detect_time_of_day(prompt: str, index: int) -> str:
     return ("day", "day", "sunset", "night")[index % 4]
 
 
-def _procedural_storyboard(prompt: str, num_scenes: int, seed: int) -> list[Scene]:
+def _procedural_storyboard(
+    prompt: str,
+    num_scenes: int,
+    seed: int,
+    default_time_of_day: str | None = None,
+    default_action: str | None = None,
+) -> list[Scene]:
     rng = random.Random(seed)
     clean_prompt = " ".join(prompt.strip().split()) or "Blocky Town Adventure"
     actions = ["walk", "wave", "jump", "walk"]
@@ -47,8 +53,8 @@ def _procedural_storyboard(prompt: str, num_scenes: int, seed: int) -> list[Scen
             Scene(
                 title=f"Scene {i + 1}",
                 caption=caption,
-                time_of_day=_detect_time_of_day(clean_prompt, i),
-                action=actions[i % len(actions)],
+                time_of_day=default_time_of_day or _detect_time_of_day(clean_prompt, i),
+                action=default_action if (i == 0 and default_action) else actions[i % len(actions)],
                 camera_pan=rng.uniform(-0.6, 0.6),
             )
         )
@@ -154,10 +160,22 @@ def _try_openai_storyboard(prompt: str, num_scenes: int) -> list[Scene] | None:
         return None
 
 
-def generate_storyboard(prompt: str, num_scenes: int = 4, seed: int = 42) -> list[Scene]:
+def generate_storyboard(
+    prompt: str,
+    num_scenes: int = 4,
+    seed: int = 42,
+    default_time_of_day: str | None = None,
+    default_action: str | None = None,
+) -> list[Scene]:
     """Generate a list of scenes using Gemini/OpenAI if configured, else procedurally."""
     for provider in (_try_gemini_storyboard, _try_openai_storyboard):
         scenes = provider(prompt, num_scenes)
         if scenes:
             return scenes
-    return _procedural_storyboard(prompt, num_scenes, seed)
+    return _procedural_storyboard(
+        prompt,
+        num_scenes,
+        seed,
+        default_time_of_day=default_time_of_day,
+        default_action=default_action,
+    )
