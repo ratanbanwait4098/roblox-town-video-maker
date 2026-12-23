@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .presets import TOWN_PRESETS, get_preset
 from .storyboard import generate_storyboard
 from .video import render_video
 
@@ -14,8 +15,12 @@ def build_parser() -> argparse.ArgumentParser:
         prog="roblox-town-video",
         description="Generate Roblox-style / blocky AI videos from a text prompt.",
     )
-    parser.add_argument("prompt", help="Story prompt for the blocky town video")
+    parser.add_argument("prompt", nargs="?", help="Story prompt for the blocky town video")
     parser.add_argument("-o", "--output", default="output.mp4", help="Output MP4 path")
+    parser.add_argument("--preset", help="Town & character preset name (see --list-presets)")
+    parser.add_argument(
+        "--list-presets", action="store_true", help="List available town & character presets"
+    )
     parser.add_argument("--scenes", type=int, default=4, help="Number of scenes")
     parser.add_argument(
         "--seconds-per-scene", type=float, default=3.0, help="Duration of each scene (s)"
@@ -29,8 +34,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    scenes = generate_storyboard(args.prompt, num_scenes=args.scenes, seed=args.seed)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.list_presets:
+        for name, preset in TOWN_PRESETS.items():
+            print(f"{name:18s} - {preset.description}")
+        return 0
+
+    if not args.prompt:
+        parser.error("prompt is required unless --list-presets is used")
+
+    preset = get_preset(args.preset)
+    if args.preset and not preset:
+        available = ", ".join(TOWN_PRESETS)
+        parser.error(f"unknown preset {args.preset!r}. Available: {available}")
+
+    scenes = generate_storyboard(
+        args.prompt,
+        num_scenes=args.scenes,
+        seed=args.seed,
+        default_time_of_day=preset.time_of_day if preset else None,
+        default_action=preset.default_action if preset else None,
+    )
     out = render_video(
         scenes=scenes,
         output_path=Path(args.output),
@@ -40,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         height=args.height,
         seed=args.seed,
         include_audio=not args.no_audio,
+        preset=preset,
     )
     print(f"Created {out} ({len(scenes)} scenes)")
     return 0
