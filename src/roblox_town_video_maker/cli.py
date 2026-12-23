@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .presets import TOWN_PRESETS, get_preset
 from .storyboard import generate_storyboard
+from .tts import DEFAULT_EDGE_VOICE, synthesize_speech
 from .video import render_video
 
 
@@ -30,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--height", type=int, default=720, help="Video height")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument("--no-audio", action="store_true", help="Disable background audio")
+    parser.add_argument("--tts", help="Generate standalone MP3 speech from this text")
+    parser.add_argument("--tts-out", default="narration.mp3", help="Output path for --tts MP3")
+    parser.add_argument("--voice", default=DEFAULT_EDGE_VOICE, help="edge-tts voice name")
     return parser
 
 
@@ -40,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_presets:
         for name, preset in TOWN_PRESETS.items():
             print(f"{name:18s} - {preset.description}")
+        return 0
+
+    if args.tts:
+        out_mp3 = synthesize_speech(args.tts, Path(args.tts_out), voice=args.voice)
+        print(f"Created {out_mp3}")
         return 0
 
     if not args.prompt:
