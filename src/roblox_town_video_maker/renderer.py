@@ -150,15 +150,20 @@ def _draw_blocky_character(
     )
 
 
-def build_town_layout(seed: int, count: int = 8) -> list[Building]:
+def build_town_layout(
+    seed: int,
+    count: int = 8,
+    palette: tuple[tuple[int, int, int], ...] | None = None,
+) -> list[Building]:
     """Create a deterministic list of blocky town buildings."""
     rng = random.Random(seed)
+    colors = palette or HOUSE_COLORS
     buildings: list[Building] = []
     x = -200.0
     for _ in range(count):
         w = rng.randint(110, 175)
         h = rng.randint(130, 240)
-        color = rng.choice(HOUSE_COLORS)
+        color = rng.choice(colors)
         buildings.append(
             Building(
                 x=x,
@@ -178,6 +183,8 @@ def render_frame(
     width: int,
     height: int,
     buildings: list[Building],
+    hero_shirt: tuple[int, int, int] = (230, 65, 65),
+    costar_shirt: tuple[int, int, int] = (65, 160, 240),
 ) -> Image.Image:
     """Render a single frame for the given scene and normalized progress [0, 1]."""
     img = Image.new("RGB", (width, height))
@@ -244,7 +251,7 @@ def render_frame(
         scale=1.35,
         phase=progress * math.pi * 2,
         action=scene.action,
-        shirt_color=(230, 65, 65),
+        shirt_color=hero_shirt,
     )
     _draw_blocky_character(
         draw,
@@ -253,7 +260,7 @@ def render_frame(
         scale=1.15,
         phase=progress * math.pi * 2 + 1.1,
         action="wave",
-        shirt_color=(65, 160, 240),
+        shirt_color=costar_shirt,
     )
 
     # Caption banner
