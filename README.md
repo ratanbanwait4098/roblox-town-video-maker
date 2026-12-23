@@ -49,6 +49,7 @@ List available presets or render with one:
 ```bash
 roblox-town-video --list-presets
 roblox-town-video "Stay inside before the siren" --preset siren-town -o siren.mp4
+roblox-town-video --tts "In this town, you forget everything when you turn twelve." --tts-out voice.mp3
 ```
 
 ## CLI Options
