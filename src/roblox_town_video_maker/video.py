@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .presets import TownPreset
 from .renderer import build_town_layout, render_frame
 from .storyboard import Scene
 
@@ -42,12 +43,18 @@ def render_video(
     height: int = 720,
     seed: int = 42,
     include_audio: bool = True,
+    preset: TownPreset | None = None,
 ) -> Path:
     """Render all scenes to PNG frames and encode them into an MP4 with FFmpeg."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    buildings = build_town_layout(seed=seed)
+    buildings = build_town_layout(
+        seed=seed,
+        palette=preset.building_palette if preset else None,
+    )
+    hero_shirt = preset.hero_shirt if preset else (230, 65, 65)
+    costar_shirt = preset.costar_shirt if preset else (65, 160, 240)
     frames_per_scene = max(1, int(round(seconds_per_scene * fps)))
     total_duration = len(scenes) * frames_per_scene / fps
 
@@ -57,7 +64,15 @@ def render_video(
         for scene in scenes:
             for f in range(frames_per_scene):
                 progress = f / max(1, frames_per_scene - 1)
-                img = render_frame(scene, progress, width, height, buildings)
+                img = render_frame(
+                    scene,
+                    progress,
+                    width,
+                    height,
+                    buildings,
+                    hero_shirt=hero_shirt,
+                    costar_shirt=costar_shirt,
+                )
                 img.save(tmp / f"frame_{frame_idx:05d}.png")
                 frame_idx += 1
 
