@@ -38,12 +38,27 @@ You can also run it directly as a module:
 PYTHONPATH=src python -m roblox_town_video_maker "A rainy day mystery in Bloxburg" -o mystery.mp4
 ```
 
+## Town & Character Cast Sheet
+
+Includes 9 built-in town & character style presets inspired by our cast sheet:
+
+![Town and Character Cast Sheet](assets/town_and_character_cast_sheet.png)
+
+List available presets or render with one:
+
+```bash
+roblox-town-video --list-presets
+roblox-town-video "Stay inside before the siren" --preset siren-town -o siren.mp4
+```
+
 ## CLI Options
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `prompt` | *(required)* | Text prompt describing your blocky town story |
 | `-o, --output` | `output.mp4` | Output MP4 file path |
+| `--preset` | `none` | Town & character preset (see `--list-presets`) |
+| `--list-presets` | `false` | List all built-in town & character presets |
 | `--scenes` | `4` | Number of scenes to generate |
 | `--seconds-per-scene` | `3.0` | Duration of each scene in seconds |
 | `--fps` | `24` | Frames per second |
