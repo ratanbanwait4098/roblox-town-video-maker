@@ -80,37 +80,54 @@ def add_3d_character(
     phase: float,
     action: str,
     shirt_color: tuple[int, int, int],
-    skin_color: tuple[int, int, int] = (250, 215, 95),
-    pants_color: tuple[int, int, int] = (50, 85, 160),
-    hat_color: tuple[int, int, int] | None = None,
+    skin_color: tuple[int, int, int] = (250, 215, 130),
+    pants_color: tuple[int, int, int] = (45, 78, 155),
+    hair_color: tuple[int, int, int] | None = (75, 42, 24),
+    stripe_color: tuple[int, int, int] | None = None,
 ) -> None:
-    """Append an articulated 3D Roblox-style blocky character to `faces`."""
+    """Append an articulated 3D Roblox-style R6 avatar to `faces`."""
     px, py, pz = pos
     jump_y = abs(math.sin(phase * 2.0)) * 0.85 if action == "jump" else 0.0
     base_y = py + jump_y
 
     leg_swing = math.sin(phase * 4.0) * 0.55 if action == "walk" else 0.0
-    r_arm_rot = (-2.3 + math.sin(phase * 6.0) * 0.45) if action == "wave" else (-leg_swing * 0.8)
-    l_arm_rot = leg_swing * 0.8
+    r_arm_rot = (-2.3 + math.sin(phase * 6.0) * 0.45) if action == "wave" else (-leg_swing * 0.75)
+    l_arm_rot = leg_swing * 0.75
 
-    # Character parts in local space around (0, 0, 0), rotated by yaw around Y
     local_faces: list[Face3D] = []
-    # Legs (height 1.1, pivot at hip y=1.1)
-    local_faces.extend(make_box((-0.26, 0.55, 0.0), (0.44, 1.1, 0.48), pants_color, rot_xyz=(leg_swing, 0.0, 0.0), pivot_offset=(0.0, 0.55, 0.0)))
-    local_faces.extend(make_box((0.26, 0.55, 0.0), (0.44, 1.1, 0.48), pants_color, rot_xyz=(-leg_swing, 0.0, 0.0), pivot_offset=(0.0, 0.55, 0.0)))
-    # Torso (y=1.1..2.3)
-    local_faces.extend(make_box((0.0, 1.70, 0.0), (1.0, 1.2, 0.54), shirt_color))
-    # Arms (pivot at shoulder y=2.2)
-    local_faces.extend(make_box((-0.74, 1.70, 0.0), (0.42, 1.1, 0.44), skin_color, rot_xyz=(l_arm_rot, 0.0, 0.0), pivot_offset=(0.0, 0.50, 0.0)))
-    local_faces.extend(make_box((0.74, 1.70, 0.0), (0.42, 1.1, 0.44), skin_color, rot_xyz=(r_arm_rot, 0.0, 0.0), pivot_offset=(0.0, 0.50, 0.0)))
-    # Head (y=2.35..3.15)
-    local_faces.extend(make_box((0.0, 2.75, 0.0), (0.76, 0.76, 0.76), skin_color))
-    # Eyes (small dark 3D blocks on front +z face of head)
-    local_faces.extend(make_box((-0.16, 2.80, 0.39), (0.10, 0.14, 0.04), (25, 25, 30), outline=False))
-    local_faces.extend(make_box((0.16, 2.80, 0.39), (0.10, 0.14, 0.04), (25, 25, 30), outline=False))
-    # Optional 3D hat/cap
-    if hat_color is not None:
-        local_faces.extend(make_box((0.0, 3.22, 0.0), (0.82, 0.24, 0.82), hat_color))
+    # R6 Legs (touching, with dark shoes at bottom)
+    for lx, lrot in ((-0.28, leg_swing), (0.28, -leg_swing)):
+        local_faces.extend(make_box((lx, 0.62, 0.0), (0.50, 0.96, 0.54), pants_color, rot_xyz=(lrot, 0.0, 0.0), pivot_offset=(0.0, 0.52, 0.0)))
+        local_faces.extend(make_box((lx, 0.12, 0.03), (0.52, 0.22, 0.60), (35, 35, 42), rot_xyz=(lrot, 0.0, 0.0), pivot_offset=(0.0, 1.02, 0.0)))
+
+    # R6 Torso (1.12 wide x 1.15 tall x 0.58 deep)
+    local_faces.extend(make_box((0.0, 1.72, 0.0), (1.12, 1.15, 0.58), shirt_color))
+    if stripe_color:
+        local_faces.extend(make_box((0.0, 1.82, 0.0), (1.14, 0.22, 0.60), stripe_color, outline=False))
+        local_faces.extend(make_box((0.0, 1.46, 0.0), (1.14, 0.20, 0.60), stripe_color, outline=False))
+
+    # R6 Arms: upper sleeve (shirt_color) + lower forearm/hand (skin_color)
+    for ax, arot in ((-0.80, l_arm_rot), (0.80, r_arm_rot)):
+        local_faces.extend(make_box((ax, 1.92, 0.0), (0.46, 0.66, 0.50), shirt_color, rot_xyz=(arot, 0.0, 0.0), pivot_offset=(0.0, 0.30, 0.0)))
+        local_faces.extend(make_box((ax, 1.40, 0.0), (0.44, 0.42, 0.48), skin_color, rot_xyz=(arot, 0.0, 0.0), pivot_offset=(0.0, 0.82, 0.0)))
+
+    # Classic Roblox rounded-top/bottom R6 Head
+    local_faces.extend(make_box((0.0, 2.74, 0.0), (0.80, 0.72, 0.80), skin_color))
+    local_faces.extend(make_box((0.0, 3.12, 0.0), (0.68, 0.12, 0.68), skin_color, outline=False))
+    local_faces.extend(make_box((0.0, 2.35, 0.0), (0.64, 0.10, 0.64), skin_color, outline=False))
+
+    # Expressive Roblox face on +z front: white sclera + dark pupils + smile
+    for ex in (-0.17, 0.17):
+        local_faces.extend(make_box((ex, 2.80, 0.405), (0.14, 0.18, 0.02), (248, 248, 252), outline=False))
+        local_faces.extend(make_box((ex, 2.80, 0.418), (0.08, 0.12, 0.02), (20, 20, 25), outline=False))
+    local_faces.extend(make_box((0.0, 2.57, 0.408), (0.26, 0.07, 0.02), (30, 25, 25), outline=False))
+
+    # 3D Layered Roblox Hair (top + back + side bangs)
+    if hair_color is not None:
+        local_faces.extend(make_box((0.0, 3.22, -0.02), (0.86, 0.24, 0.86), hair_color))
+        local_faces.extend(make_box((0.0, 2.86, -0.40), (0.84, 0.64, 0.14), hair_color))
+        local_faces.extend(make_box((-0.24, 3.10, 0.36), (0.36, 0.16, 0.18), hair_color))
+        local_faces.extend(make_box((0.20, 3.08, 0.36), (0.38, 0.18, 0.18), hair_color))
 
     ry = _rot_y(yaw).T
     offset = np.array([px, base_y, pz], dtype=np.float32)
