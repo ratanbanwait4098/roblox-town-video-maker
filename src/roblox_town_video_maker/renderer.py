@@ -103,11 +103,12 @@ def render_frame(
 
     faces: list[Face3D] = []
 
-    # 3D Ground, road, and sidewalks
-    faces.extend(make_box((0.0, -0.25, 12.0), (42.0, 0.5, 48.0), (74, 165, 80), outline=False))
-    faces.extend(make_box((0.0, -0.20, 12.0), (6.4, 0.52, 48.0), (65, 70, 80), outline=False))
-    for dz in range(-8, 34, 4):
-        faces.extend(make_box((0.0, -0.18, float(dz)), (0.28, 0.54, 1.8), (245, 220, 95), outline=False))
+    # 3D Ground, road, and dashed lines (drawn as z-slices so road never gets occluded by grass)
+    for dz in range(-6, 34, 4):
+        faces.extend(make_box((-12.0, -0.25, float(dz)), (17.5, 0.5, 4.0), (74, 165, 80), outline=False))
+        faces.extend(make_box((12.0, -0.25, float(dz)), (17.5, 0.5, 4.0), (74, 165, 80), outline=False))
+        faces.extend(make_box((0.0, -0.24, float(dz)), (6.5, 0.52, 4.0), (65, 70, 80), outline=False))
+        faces.extend(make_box((0.0, -0.21, float(dz)), (0.28, 0.54, 1.8), (245, 220, 95), outline=False))
 
     # 3D Buildings with roofs and windows
     win_color = (255, 240, 140) if scene.time_of_day == "night" else (185, 230, 255)
@@ -163,26 +164,34 @@ def render_frame(
         img=img,
     )
 
-    # Chunky outlined caption (9:16 Shorts style, no background box)
-    font_size = max(24, int(width * 0.044))
+    # Chunky outlined caption (9:16 Shorts style, wrapped to fit width)
+    font_size = max(22, int(width * 0.042))
     try:
         font = ImageFont.truetype("arialbd.ttf", font_size)
     except Exception:
         font = ImageFont.load_default()
 
-    text = scene.caption.upper()
+    words = scene.caption.upper().split()
+    lines: list[str] = []
+    cur = ""
     stroke_w = max(2, font_size // 9)
-    bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_w)
-    tw = bbox[2] - bbox[0]
-    tx = max(16, (width - tw) // 2 - bbox[0])
-    ty = int(height * 0.78)
-    draw.text(
-        (tx, ty),
-        text,
-        fill=(255, 235, 55),
-        font=font,
-        stroke_width=stroke_w,
-        stroke_fill=(0, 0, 0),
-    )
+    for w_tok in words:
+        cand = f"{cur} {w_tok}".strip()
+        if draw.textbbox((0, 0), cand, font=font, stroke_width=stroke_w)[2] <= width - 36:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w_tok
+    if cur:
+        lines.append(cur)
+
+    ty = int(height * 0.76)
+    for line in lines[:3]:
+        bbox = draw.textbbox((0, 0), line, font=font, stroke_width=stroke_w)
+        tw = bbox[2] - bbox[0]
+        tx = max(16, (width - tw) // 2 - bbox[0])
+        draw.text((tx, ty), line, fill=(255, 235, 55), font=font, stroke_width=stroke_w, stroke_fill=(0, 0, 0))
+        ty += int(font_size * 1.25)
 
     return img
