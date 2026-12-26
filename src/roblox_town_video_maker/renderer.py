@@ -1,4 +1,4 @@
-"""Procedural Roblox-style / blocky town 2.5D renderer using Pillow."""
+"""True 3D Roblox-style town and character scene renderer."""
 
 from __future__ import annotations
 
@@ -8,12 +8,13 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .renderer3d import Face3D, add_3d_character, make_box, render_3d_scene
 from .storyboard import Scene
 
 SKY_PALETTES = {
-    "day": ((90, 175, 255), (190, 230, 255)),
-    "sunset": ((255, 110, 90), (255, 200, 120)),
-    "night": ((18, 24, 58), (45, 55, 110)),
+    "day": ((75, 165, 255), (190, 232, 255)),
+    "sunset": ((255, 100, 85), (255, 200, 120)),
+    "night": ((16, 22, 54), (45, 58, 118)),
 }
 
 HOUSE_COLORS = [
@@ -27,11 +28,13 @@ HOUSE_COLORS = [
 
 @dataclass
 class Building:
-    """A blocky 3D-extruded building in the town."""
+    """A 3D building along the Roblox town street."""
 
     x: float
-    width: int
-    height: int
+    z: float
+    width: float
+    height: float
+    depth: float
     color: tuple[int, int, int]
     roof_color: tuple[int, int, int]
 
@@ -44,136 +47,34 @@ def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
     )
 
 
-def _draw_block_3d(
-    draw: ImageDraw.ImageDraw,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    depth: float,
-    color: tuple[int, int, int],
-) -> None:
-    """Draw a blocky 3D cuboid with front, top, and side faces."""
-    dx = depth * 0.55
-    dy = depth * 0.35
-
-    # Front face
-    draw.rectangle([x, y, x + w, y + h], fill=color, outline=_shade(color, 0.55), width=2)
-    # Top face
-    draw.polygon(
-        [(x, y), (x + dx, y - dy), (x + w + dx, y - dy), (x + w, y)],
-        fill=_shade(color, 1.15),
-        outline=_shade(color, 0.55),
-    )
-    # Right side face
-    draw.polygon(
-        [(x + w, y), (x + w + dx, y - dy), (x + w + dx, y + h - dy), (x + w, y + h)],
-        fill=_shade(color, 0.78),
-        outline=_shade(color, 0.55),
-    )
-
-
-def _draw_blocky_character(
-    draw: ImageDraw.ImageDraw,
-    cx: float,
-    ground_y: float,
-    scale: float,
-    phase: float,
-    action: str,
-    shirt_color: tuple[int, int, int],
-) -> None:
-    """Draw an animated Roblox-style blocky avatar."""
-    jump_offset = abs(math.sin(phase * 2.0)) * 35 * scale if action == "jump" else 0.0
-    base_y = ground_y - jump_offset
-
-    leg_swing = math.sin(phase * 4.0) * 10 * scale if action == "walk" else 0.0
-    arm_wave = (
-        -35 * scale + math.sin(phase * 6.0) * 12 * scale
-        if action == "wave"
-        else math.sin(phase * 4.0) * 8 * scale
-    )
-
-    leg_w, leg_h = 14 * scale, 28 * scale
-    torso_w, torso_h = 30 * scale, 34 * scale
-    head_s = 22 * scale
-    arm_w, arm_h = 11 * scale, 28 * scale
-
-    # Legs
-    _draw_block_3d(
-        draw, cx - leg_w - 1, base_y - leg_h + leg_swing * 0.4, leg_w, leg_h, 12 * scale, (55, 95, 165)
-    )
-    _draw_block_3d(
-        draw, cx + 1, base_y - leg_h - leg_swing * 0.4, leg_w, leg_h, 12 * scale, (55, 95, 165)
-    )
-
-    # Torso
-    torso_y = base_y - leg_h - torso_h
-    _draw_block_3d(draw, cx - torso_w / 2, torso_y, torso_w, torso_h, 14 * scale, shirt_color)
-
-    # Arms
-    _draw_block_3d(
-        draw,
-        cx - torso_w / 2 - arm_w - 2,
-        torso_y + 2 - leg_swing * 0.3,
-        arm_w,
-        arm_h,
-        10 * scale,
-        (245, 205, 85),
-    )
-    _draw_block_3d(
-        draw,
-        cx + torso_w / 2 + 2,
-        torso_y + 2 + arm_wave * 0.5,
-        arm_w,
-        arm_h,
-        10 * scale,
-        (245, 205, 85),
-    )
-
-    # Head
-    head_y = torso_y - head_s - 3 * scale
-    _draw_block_3d(draw, cx - head_s / 2, head_y, head_s, head_s, 14 * scale, (250, 215, 90))
-    # Simple blocky face
-    eye_y = head_y + head_s * 0.35
-    draw.rectangle(
-        [cx - 5 * scale, eye_y, cx - 2 * scale, eye_y + 4 * scale], fill=(25, 25, 30)
-    )
-    draw.rectangle(
-        [cx + 2 * scale, eye_y, cx + 5 * scale, eye_y + 4 * scale], fill=(25, 25, 30)
-    )
-    draw.arc(
-        [cx - 5 * scale, eye_y + 4 * scale, cx + 5 * scale, eye_y + 11 * scale],
-        start=10,
-        end=170,
-        fill=(25, 25, 30),
-        width=max(1, int(2 * scale)),
-    )
-
-
 def build_town_layout(
     seed: int,
     count: int = 8,
     palette: tuple[tuple[int, int, int], ...] | None = None,
 ) -> list[Building]:
-    """Create a deterministic list of blocky town buildings."""
+    """Create a deterministic 3D town street layout with buildings on both sides."""
     rng = random.Random(seed)
     colors = palette or HOUSE_COLORS
     buildings: list[Building] = []
-    x = -200.0
-    for _ in range(count):
-        w = rng.randint(110, 175)
-        h = rng.randint(130, 240)
+    for i in range(count):
+        side = -1.0 if i % 2 == 0 else 1.0
+        z = -4.0 + (i // 2) * 7.5
+        w = rng.uniform(3.6, 5.2)
+        h = rng.uniform(4.0, 7.5)
+        d = rng.uniform(3.6, 5.0)
+        x = side * (6.2 + w * 0.5)
         color = rng.choice(colors)
         buildings.append(
             Building(
                 x=x,
+                z=z,
                 width=w,
                 height=h,
+                depth=d,
                 color=color,
                 roof_color=_shade(color, 0.72),
             )
         )
-        x += w + rng.randint(45, 85)
     return buildings
 
 
@@ -186,81 +87,80 @@ def render_frame(
     hero_shirt: tuple[int, int, int] = (230, 65, 65),
     costar_shirt: tuple[int, int, int] = (65, 160, 240),
 ) -> Image.Image:
-    """Render a single frame for the given scene and normalized progress [0, 1]."""
+    """Render a true 3D perspective frame for the given scene and progress [0, 1]."""
     img = Image.new("RGB", (width, height))
     draw = ImageDraw.Draw(img)
 
     top_rgb, bot_rgb = SKY_PALETTES[scene.time_of_day]
-    horizon_y = int(height * 0.68)
+    horizon_y = int(height * 0.55)
 
     # Sky gradient
     for y in range(horizon_y):
         t = y / max(1, horizon_y)
         c = tuple(int(top_rgb[i] * (1 - t) + bot_rgb[i] * t) for i in range(3))
         draw.line([(0, y), (width, y)], fill=c)
+    draw.rectangle([0, horizon_y, width, height], fill=(68, 155, 74))
 
-    # Grass & blocky road
-    draw.rectangle([0, horizon_y, width, height], fill=(72, 165, 78))
-    road_top = int(height * 0.76)
-    road_bot = int(height * 0.92)
-    draw.rectangle([0, road_top, width, road_bot], fill=(68, 72, 82))
+    faces: list[Face3D] = []
 
-    pan_offset = scene.camera_pan * progress * 140.0
+    # 3D Ground, road, and sidewalks
+    faces.extend(make_box((0.0, -0.25, 12.0), (42.0, 0.5, 48.0), (74, 165, 80), outline=False))
+    faces.extend(make_box((0.0, -0.20, 12.0), (6.4, 0.52, 48.0), (65, 70, 80), outline=False))
+    for dz in range(-8, 34, 4):
+        faces.extend(make_box((0.0, -0.18, float(dz)), (0.28, 0.54, 1.8), (245, 220, 95), outline=False))
 
-    # Dashed road lines
-    for rx in range(-120, width + 120, 90):
-        sx = rx - (pan_offset % 90)
-        draw.rectangle([sx, (road_top + road_bot) // 2 - 4, sx + 45, (road_top + road_bot) // 2 + 4], fill=(245, 220, 95))
-
-    # Blocky clouds
-    for i in range(4):
-        cx = ((i * 340 + progress * 90) % (width + 200)) - 100
-        cy = 65 + (i % 2) * 45
-        _draw_block_3d(draw, cx, cy, 95, 32, 18, (245, 248, 255))
-
-    # Buildings along the town street
+    # 3D Buildings with roofs and windows
+    win_color = (255, 240, 140) if scene.time_of_day == "night" else (185, 230, 255)
     for b in buildings:
-        bx = b.x - pan_offset
-        if bx + b.width < -120 or bx > width + 120:
-            continue
-        by = horizon_y - b.height + 16
-        _draw_block_3d(draw, bx, by, b.width, b.height, 45, b.color)
-        _draw_block_3d(draw, bx - 8, by - 22, b.width + 16, 22, 50, b.roof_color)
+        faces.extend(make_box((b.x, b.height * 0.5, b.z), (b.width, b.height, b.depth), b.color))
+        faces.extend(make_box((b.x, b.height + 0.35, b.z), (b.width + 0.5, 0.7, b.depth + 0.5), b.roof_color))
+        # Street-facing windows
+        face_x = b.x - math.copysign(b.width * 0.5 + 0.04, b.x)
+        for wy in (1.8, 3.6):
+            if wy + 0.6 < b.height:
+                faces.extend(make_box((face_x, wy, b.z - 0.8), (0.08, 0.85, 0.85), win_color))
+                faces.extend(make_box((face_x, wy, b.z + 0.8), (0.08, 0.85, 0.85), win_color))
 
-        # Windows
-        win_color = (255, 240, 140) if scene.time_of_day == "night" else (185, 230, 255)
-        for row in range(2):
-            for col in range(2):
-                wx = bx + 20 + col * (b.width * 0.45)
-                wy = by + 25 + row * 48
-                if wy + 26 < horizon_y:
-                    draw.rectangle([wx, wy, wx + 24, wy + 26], fill=win_color, outline=(50, 55, 65), width=2)
+    # 3D Blocky Trees
+    for tx, tz in ((-4.6, 2.0), (4.6, 6.0), (-4.6, 11.0), (4.6, 15.5)):
+        faces.extend(make_box((tx, 1.1, tz), (0.65, 2.2, 0.65), (125, 82, 48)))
+        faces.extend(make_box((tx, 2.9, tz), (2.2, 1.9, 2.2), (55, 155, 65)))
 
-    # Blocky trees
-    for tx_base in (140, 520, 940):
-        tx = tx_base - pan_offset * 0.85
-        _draw_block_3d(draw, tx, horizon_y - 45, 18, 50, 12, (125, 82, 48))
-        _draw_block_3d(draw, tx - 22, horizon_y - 95, 62, 52, 26, (58, 155, 68))
+    # 3D Clouds
+    for cx, cz in ((-7.0, 18.0), (6.5, 24.0), (0.0, 30.0)):
+        faces.extend(make_box((cx + progress * 2.0, 11.5, cz), (4.5, 1.1, 2.2), (245, 248, 255), outline=False))
 
-    # Main blocky character & friend
-    char_x = width * 0.35 + progress * 160
-    _draw_blocky_character(
-        draw,
-        cx=char_x,
-        ground_y=road_bot - 14,
-        scale=1.35,
+    # 3D Articulated Characters
+    hero_z = 4.0 + progress * 4.5
+    add_3d_character(
+        faces,
+        pos=(-1.1, 0.0, hero_z),
+        yaw=0.25,
         phase=progress * math.pi * 2,
         action=scene.action,
         shirt_color=hero_shirt,
+        hat_color=(245, 195, 50),
     )
-    _draw_blocky_character(
-        draw,
-        cx=width * 0.72 - progress * 60,
-        ground_y=road_top + 22,
-        scale=1.15,
-        phase=progress * math.pi * 2 + 1.1,
+    add_3d_character(
+        faces,
+        pos=(1.35, 0.0, 8.5 - progress * 1.2),
+        yaw=math.pi - 0.25,
+        phase=progress * math.pi * 2 + 1.0,
         action="wave",
         shirt_color=costar_shirt,
+    )
+
+    # Orbiting / tracking 3D camera
+    cam_x = math.sin(scene.camera_pan * 0.9 + progress * 0.6) * 2.2
+    cam_z = -3.2 + progress * 2.8
+    cam_yaw = -cam_x * 0.08
+    render_3d_scene(
+        faces,
+        cam_pos=(cam_x, 2.7, cam_z),
+        cam_yaw=cam_yaw,
+        cam_pitch=-0.09,
+        fov_deg=55.0,
+        img=img,
     )
 
     # Chunky outlined caption (9:16 Shorts style, no background box)
