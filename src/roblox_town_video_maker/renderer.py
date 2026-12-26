@@ -263,10 +263,26 @@ def render_frame(
         shirt_color=costar_shirt,
     )
 
-    # Caption banner
-    banner_h = 54
-    draw.rectangle([24, height - banner_h - 18, width - 24, height - 18], fill=(20, 22, 30), outline=(255, 205, 60), width=3)
-    font = ImageFont.load_default()
-    draw.text((44, height - banner_h - 2), f"[{scene.title}] {scene.caption}", fill=(255, 255, 255), font=font)
+    # Chunky outlined caption (9:16 Shorts style, no background box)
+    font_size = max(24, int(width * 0.044))
+    try:
+        font = ImageFont.truetype("arialbd.ttf", font_size)
+    except Exception:
+        font = ImageFont.load_default()
+
+    text = scene.caption.upper()
+    stroke_w = max(2, font_size // 9)
+    bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_w)
+    tw = bbox[2] - bbox[0]
+    tx = max(16, (width - tw) // 2 - bbox[0])
+    ty = int(height * 0.78)
+    draw.text(
+        (tx, ty),
+        text,
+        fill=(255, 235, 55),
+        font=font,
+        stroke_width=stroke_w,
+        stroke_fill=(0, 0, 0),
+    )
 
     return img
