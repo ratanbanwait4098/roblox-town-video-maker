@@ -131,24 +131,26 @@ def render_frame(
     for cx, cz in ((-7.0, 18.0), (6.5, 24.0), (0.0, 30.0)):
         faces.extend(make_box((cx + progress * 2.0, 11.5, cz), (4.5, 1.1, 2.2), (245, 248, 255), outline=False))
 
-    # 3D Articulated Characters
-    hero_z = 4.0 + progress * 4.5
+    # 3D Articulated Roblox R6 Characters facing the camera
+    hero_z = 4.6 + progress * 2.0
     add_3d_character(
         faces,
-        pos=(-1.1, 0.0, hero_z),
-        yaw=0.25,
+        pos=(-1.25, 0.0, hero_z),
+        yaw=math.pi - 0.28,
         phase=progress * math.pi * 2,
         action=scene.action,
         shirt_color=hero_shirt,
-        hat_color=(245, 195, 50),
+        hair_color=(95, 52, 26),
+        stripe_color=(245, 210, 65),
     )
     add_3d_character(
         faces,
-        pos=(1.35, 0.0, 8.5 - progress * 1.2),
-        yaw=math.pi - 0.25,
+        pos=(1.35, 0.0, 7.2 - progress * 0.8),
+        yaw=math.pi + 0.25,
         phase=progress * math.pi * 2 + 1.0,
         action="wave",
         shirt_color=costar_shirt,
+        hair_color=(35, 35, 45),
     )
 
     # Orbiting / tracking 3D camera
